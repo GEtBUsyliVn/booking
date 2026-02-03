@@ -1,0 +1,33 @@
+server:
+  host: "0.0.0.0"
+  port: 8080
+  read_timeout: 15s
+  write_timeout: 15s
+  shutdown_timeout: 30s
+
+database:
+  host: "localhost"
+  port: 5432
+  database: "my_database"
+  user: "postgres"
+  password: "postgres"
+  max_open_conns: 25
+  max_idle_conns: 5
+  conn_max_lifetime: 5m
+
+scheduler:
+  cleanup_interval: 5m
+  completion_interval: 1m
+  reminder_interval: 1m
+
+rate_limit:
+  requests_per_second: 10
+  burst: 20
+
+prometheus:
+  enabled: true
+  path: "/metrics"
+
+logging:
+  level: "info"
+  format: "json"
