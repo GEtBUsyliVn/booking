@@ -2,7 +2,7 @@
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE EXTENSION IF NOT EXISTS btree_gist;
 
-CREATE TABLE rooms
+CREATE TABLE IF NOT EXISTS rooms
 (
     id         SERIAL PRIMARY KEY,
 
@@ -21,13 +21,24 @@ CREATE TABLE rooms
     updated_at TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE bookings
+CREATE TABLE IF NOT EXISTS users
+(
+    id       UUID PRIMARY KEY,
+
+    email    VARCHAR(255) UNIQUE NOT NULL,
+
+    role     VARCHAR(50)         NOT NULL,
+
+    password VARCHAR(255)        NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS bookings
 (
     id              UUID PRIMARY KEY,
 
-    room_id         INTEGER         NOT NULL REFERENCES rooms (id),
+    room_id         INTEGER      NOT NULL REFERENCES rooms (id),
 
-    user_id         VARCHAR(100) NOT NULL,
+    user_id         UUID         NOT NULL REFERENCES users (id),
 
     title           VARCHAR(255) NOT NULL,
 
@@ -56,7 +67,7 @@ CREATE TABLE bookings
         (tsrange(start_time, end_time, '[)')) STORED
 );
 
-CREATE TABLE equipment
+CREATE TABLE IF NOT EXISTS equipment
 (
     id           UUID PRIMARY KEY      DEFAULT gen_random_uuid(),
 
@@ -98,6 +109,7 @@ DROP INDEX IF EXISTS idx_bookings_room_status;
 DROP INDEX IF EXISTS idx_bookings_user;
 DROP INDEX IF EXISTS idx_bookings_room_time;
 
+DROP TABLE IF EXISTS users;
 DROP TABLE IF EXISTS bookings;
 DROP TABLE IF EXISTS rooms;
 DROP TABLE IF EXISTS equipment;

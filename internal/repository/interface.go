@@ -22,4 +22,8 @@ type Repository interface {
 	DeleteBooking(ctx context.Context, status string, id uuid.UUID) error
 	GetBooking(ctx context.Context, id uuid.UUID) *entity.Booking
 	UpdateBooking(ctx context.Context, booking *entity.Booking) error
+	CreateUser(ctx context.Context, user *entity.User) error
+	GetUsers(ctx context.Context) ([]*entity.User, error)
+	DeleteUser(ctx context.Context, id uuid.UUID) error
+	GetUser(ctx context.Context, email string) (*entity.User, error)
 }

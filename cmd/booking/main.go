@@ -15,7 +15,9 @@ import (
 	"github.com/GEtBUsyliVn/booking/internal/rest/handler"
 	router "github.com/GEtBUsyliVn/booking/internal/router"
 	"github.com/GEtBUsyliVn/booking/internal/service"
+	"github.com/GEtBUsyliVn/booking/internal/token"
 	"github.com/gin-gonic/gin"
+	"github.com/go-playground/validator/v10"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"go.uber.org/zap"
 )
@@ -33,10 +35,15 @@ func main() {
 		panic(err)
 	}
 	repo := postgres.NewRepository(db, logger)
-	srvc := service.NewService(repo, logger)
-	rms := handler.NewRoomsManager(logger, srvc)
+	const secretKey = "73849120568493715296048371629504"
+	jwt, err := token.NewJWTMaker(secretKey, time.Duration(time.Minute*1))
+	srvc := service.NewService(repo, logger, jwt)
+	rms := handler.NewRoomsHandler(logger, srvc)
 	booking := handler.NewBookingHandler(logger, srvc)
-	route := router.NewRouter(r, rms, booking)
+	validate := validator.New(validator.WithRequiredStructEnabled())
+	users := handler.NewUsersHandler(logger, srvc, validate)
+	login := handler.NewAuthHandler(logger, srvc)
+	route := router.NewRouter(r, rms, booking, users, login, jwt)
 	route.RegisterRoutes()
 	srv := &http.Server{
 		Addr:    ":8080",

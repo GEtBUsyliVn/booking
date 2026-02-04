@@ -19,3 +19,6 @@ status:
 
 create:
 	$(GOOSE) -dir $(MIGRATIONS_DIR) create $(name) sql
+
+run:
+	go run cmd/booking/main.go

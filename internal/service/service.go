@@ -8,8 +8,12 @@ import (
 
 	"github.com/GEtBUsyliVn/booking/internal/model"
 	bookingM "github.com/GEtBUsyliVn/booking/internal/model/booking"
+	"github.com/GEtBUsyliVn/booking/internal/model/login"
 	roomM "github.com/GEtBUsyliVn/booking/internal/model/room"
+	"github.com/GEtBUsyliVn/booking/internal/model/user"
 	"github.com/GEtBUsyliVn/booking/internal/repository"
+	"github.com/GEtBUsyliVn/booking/internal/repository/entity"
+	"github.com/GEtBUsyliVn/booking/internal/token"
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 )
@@ -17,12 +21,14 @@ import (
 type ServiceBasic struct {
 	repo repository.Repository
 	log  *zap.Logger
+	jwt  *token.JWTMaker
 }
 
-func NewService(repo repository.Repository, log *zap.Logger) *ServiceBasic {
+func NewService(repo repository.Repository, log *zap.Logger, m *token.JWTMaker) *ServiceBasic {
 	return &ServiceBasic{
 		repo: repo,
 		log:  log.Named("service"),
+		jwt:  m,
 	}
 }
 
@@ -33,7 +39,6 @@ func (s *ServiceBasic) CreateRoom(ctx context.Context, room *roomM.Room) error {
 		}
 		return nil
 	})
-
 	if err != nil {
 		return fmt.Errorf("atomic create room: %w", err)
 	}
@@ -220,7 +225,15 @@ func (s *ServiceBasic) UpdateBooking(ctx context.Context, booking *bookingM.Book
 		s.log.Error("failed to get bookings", zap.Error(err))
 		return fmt.Errorf("get bookings: %w", err)
 	}
+	s.log.Info("looking for booking intersections", zap.Any("found", bookingList))
 
+	lst := make([]*entity.Booking, 0)
+	for _, b := range bookingList {
+		if b.Id != booking.Id {
+			lst = append(lst, b)
+		}
+	}
+	bookingList = lst
 	if len(bookingList) != 0 {
 		return ErrBookingIntersect
 	}
@@ -239,5 +252,91 @@ func (s *ServiceBasic) UpdateBooking(ctx context.Context, booking *bookingM.Book
 		s.log.Error("atomic update booking", zap.Error(err))
 	}
 	return nil
+}
+
+func (s *ServiceBasic) CreateUser(ctx context.Context, user *user.User) error {
+	user.Id = uuid.New()
+	err := s.repo.Atomic(ctx, func(r repository.Repository) error {
+		if err := r.CreateUser(ctx, user.Entity()); err != nil {
+			return fmt.Errorf("create user: %w", err)
+		}
+		return nil
+	})
+
+	if err != nil {
+		return fmt.Errorf("atomic create user: %w", err)
+	}
+	return nil
+}
+
+func (s *ServiceBasic) GetUsers(ctx context.Context) ([]*user.User, error) {
+	entities, err := s.repo.GetUsers(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get users: %w", err)
+	}
+	userList := make([]*user.User, 0, len(entities))
+	for _, en := range entities {
+		u := &user.User{}
+		u.Bind(en)
+		userList = append(userList, u)
+	}
+
+	return userList, nil
+}
+
+func (s *ServiceBasic) DeleteUser(ctx context.Context, id uuid.UUID) error {
+	err := s.repo.Atomic(ctx, func(r repository.Repository) error {
+		if err := r.DeleteUser(ctx, id); err != nil {
+			if errors.Is(err, repository.ErrNotFound) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("delete user: %w", err)
+		}
+		return nil
+	})
+
+	if err != nil {
+		return fmt.Errorf("atomic delete user: %w", err)
+	}
+	return nil
+
+}
+
+//func (s *ServiceBasic) GetUser(ctx context.Context, id uuid.UUID) (*user.User, error) {
+//
+//	userEntity, err := s.repo.GetUser(ctx, f)
+//	if err != nil {
+//		if errors.Is(err, repository.ErrNotFound) {
+//			return nil, ErrNotFound
+//		}
+//		return nil, fmt.Errorf("get user:%w", err)
+//	}
+//	u := &user.User{}
+//	u.Bind(userEntity)
+//	return u, nil
+//}
+
+func (s *ServiceBasic) Auth(ctx context.Context, login *login.Login) (string, error) {
+
+	u, err := s.repo.GetUser(ctx, login.Email)
+
+	if err != nil {
+		s.log.Info(err.Error())
+		if errors.Is(err, repository.ErrNotFound) {
+			return "", ErrInvalidCredentials
+		}
+		return "", fmt.Errorf("get user:%w", err)
+	}
+
+	usr := &user.User{}
+	usr.Bind(u)
+
+	tk, err := s.jwt.CreateToken(usr.Id, usr.Role, usr.Email)
+	if err != nil {
+		s.log.Error("failed to create token", zap.Error(err))
+		return "", err
+	}
+
+	return tk, nil
 
 }

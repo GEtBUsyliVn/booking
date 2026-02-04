@@ -154,4 +154,6 @@ func (h *BookingHandler) UpdateBooking(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, rest.CommonError(err, "failed to update booking"))
 		return
 	}
+	b, _ := h.bookingSvc.GetBooking(c, id)
+	c.JSON(http.StatusOK, b.Rest())
 }

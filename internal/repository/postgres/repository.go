@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/GEtBUsyliVn/booking/internal/model"
 	bookM "github.com/GEtBUsyliVn/booking/internal/model/booking"
 	roomM "github.com/GEtBUsyliVn/booking/internal/model/room"
 	"github.com/GEtBUsyliVn/booking/internal/repository"
@@ -99,9 +100,9 @@ func (r *RepositoryBasic) GetRoom(ctx context.Context, id int) (*entity.Room, er
 
 func (r *RepositoryBasic) LockRoom(ctx context.Context, roomId int) {
 	q := `SELECT r.id, r.name, r.capacity, r.floor, r.equipment, r.status, r.created_at, r.updated_at
-FROM rooms r
-WHERE r.id = $1
-FOR UPDATE;`
+		  FROM rooms r
+		  WHERE r.id = $1
+		  FOR UPDATE;`
 	var room entity.Room
 	_ = sqlx.GetContext(ctx, r.db, &room, q, roomId)
 }
@@ -172,10 +173,12 @@ func (r *RepositoryBasic) BookingList(ctx context.Context, f *bookM.BookingFilte
 		CASE WHEN $2 = '' OR $3 = '' THEN TRUE ELSE b.status in ($2,$3) END
   		AND b.start_time < $5
 		AND b.end_time   > $4
+		AND
+		CASE WHEN $6 = false THEN TRUE ELSE b.status !=$7 END
 `
 	var bookings []*entity.Booking
-	r.log.Info(f.StartTime.String() + " " + f.EndTime.String())
-	err := sqlx.SelectContext(ctx, r.db, &bookings, query, f.RoomId, f.StatusPending, f.StatusActive, f.StartTime, f.EndTime)
+	err := sqlx.SelectContext(ctx, r.db, &bookings, query, f.RoomId,
+		f.StatusPending, f.StatusActive, f.StartTime, f.EndTime, f.NotCanceled, model.StatusCanceled)
 	if err != nil {
 		return nil, fmt.Errorf("select bookings: %w", err)
 	}
@@ -235,5 +238,52 @@ func (r *RepositoryBasic) UpdateBooking(ctx context.Context, booking *entity.Boo
 	}
 
 	return nil
+}
 
+func (r *RepositoryBasic) CreateUser(ctx context.Context, user *entity.User) error {
+	_, err := sqlx.NamedExecContext(ctx, r.db,
+		`INSERT INTO users (id, email,role, password)
+		 VALUES (:id, :email,:role, :password)`, user)
+	return err
+}
+
+func (r *RepositoryBasic) GetUsers(ctx context.Context) ([]*entity.User, error) {
+	query := `SELECT u.id, u.email, u.role, u.password FROM users u`
+	var users []*entity.User
+	err := sqlx.SelectContext(ctx, r.db, &users, query)
+	if err != nil {
+		return nil, fmt.Errorf("select users: %w", err)
+	}
+	return users, nil
+}
+
+func (r *RepositoryBasic) DeleteUser(ctx context.Context, id uuid.UUID) error {
+	res, err := r.db.ExecContext(ctx, "DELETE FROM users WHERE id = $1", id)
+	if err != nil {
+		return fmt.Errorf("delete: %w", err)
+	}
+
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("rows affected: %w", err)
+	}
+
+	if affected == 0 {
+		return repository.ErrNotFound
+	}
+
+	return nil
+
+}
+
+func (r *RepositoryBasic) GetUser(ctx context.Context, email string) (*entity.User, error) {
+	query := `SELECT u.id, u.email, u.role, u.password
+				FROM users u
+				WHERE u.email = $1`
+	var user entity.User
+	err := sqlx.GetContext(ctx, r.db, &user, query, email)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, repository.ErrNotFound
+	}
+	return &user, err
 }

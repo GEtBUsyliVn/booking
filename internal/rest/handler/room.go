@@ -21,12 +21,11 @@ type RoomHandler struct {
 	managerSvc *service.ServiceBasic
 }
 
-func NewRoomsManager(logger *zap.Logger, srvc *service.ServiceBasic) *RoomHandler {
+func NewRoomsHandler(logger *zap.Logger, srvc *service.ServiceBasic) *RoomHandler {
 	return &RoomHandler{
 		log:        logger.Named("rooms_manager"),
 		managerSvc: srvc,
 	}
-
 }
 
 func (h *RoomHandler) CreateRoom(c *gin.Context) {
@@ -43,8 +42,8 @@ func (h *RoomHandler) CreateRoom(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, rest.CommonError(err, "failed to create room"))
 		return
 	}
-	r, _ := h.managerSvc.GetRoom(c, room.ID)
-	c.JSON(http.StatusCreated, r.Rest())
+
+	c.JSON(http.StatusCreated, room.Rest())
 }
 
 func (h *RoomHandler) RoomsList(c *gin.Context) {
