@@ -29,7 +29,7 @@ func NewJWTMaker(secretKey string, ttl time.Duration) (*JWTMaker, error) {
 }
 
 func (m *JWTMaker) CreateToken(id uuid.UUID, role string, email string) (string, error) {
-	payload, err := NewPayload(id, role, email, m.ttl)
+	payload, err := NewPayload(id, email, role, m.ttl)
 	if err != nil {
 		return "", err
 	}

@@ -37,7 +37,7 @@ func (a *AuthHandler) Auth(c *gin.Context) {
 	if err != nil {
 		a.log.Error("failed to authenticate user", zap.Error(err))
 		if errors.Is(err, service.ErrInvalidCredentials) {
-			c.JSON(http.StatusBadRequest, rest.Err("invalid email or password"))
+			c.JSON(http.StatusOK, rest.Err("invalid email or password"))
 			return
 		}
 		c.AbortWithStatusJSON(http.StatusInternalServerError, "")

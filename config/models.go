@@ -32,6 +32,11 @@ type RateLimitConfig struct {
 	Burst             int `yaml:"burst"`
 }
 
+type AuthConfig struct {
+	JWTTtL    time.Duration `yaml:"jwt_ttl"`
+	SecretKey string        `yaml:"secret_key"`
+}
+
 type PrometheusConfig struct {
 	Enabled bool   `yaml:"enabled"`
 	Path    string `yaml:"path"`
@@ -47,6 +52,7 @@ type Config struct {
 	Database   DatabaseConfig   `yaml:"database"`
 	Scheduler  SchedulerConfig  `yaml:"scheduler"`
 	RateLimit  RateLimitConfig  `yaml:"rate_limit"`
+	Auth       AuthConfig       `yaml:"auth"`
 	Prometheus PrometheusConfig `yaml:"prometheus"`
 	Logging    LoggingConfig    `yaml:"logging"`
 }

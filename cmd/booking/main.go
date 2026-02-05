@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"os/signal"
@@ -10,15 +11,19 @@ import (
 	"time"
 
 	"github.com/GEtBUsyliVn/booking/config"
+	"github.com/GEtBUsyliVn/booking/internal/metrics"
 	storage "github.com/GEtBUsyliVn/booking/internal/repository"
 	"github.com/GEtBUsyliVn/booking/internal/repository/postgres"
 	"github.com/GEtBUsyliVn/booking/internal/rest/handler"
-	router "github.com/GEtBUsyliVn/booking/internal/router"
+	"github.com/GEtBUsyliVn/booking/internal/router"
 	"github.com/GEtBUsyliVn/booking/internal/service"
 	"github.com/GEtBUsyliVn/booking/internal/token"
+	bookingWorker "github.com/GEtBUsyliVn/booking/internal/worker"
+	"github.com/casbin/casbin/v3"
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
 	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/prometheus/client_golang/prometheus"
 	"go.uber.org/zap"
 )
 
@@ -34,19 +39,28 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
+
+	e, err := casbin.NewEnforcer("rbac.conf", "policy.csv")
+	if err != nil {
+		panic(err)
+	}
+	reg := prometheus.NewRegistry()
+	m := metrics.New(reg)
 	repo := postgres.NewRepository(db, logger)
-	const secretKey = "73849120568493715296048371629504"
-	jwt, err := token.NewJWTMaker(secretKey, time.Duration(time.Minute*1))
+	jwt, err := token.NewJWTMaker(cfg.Auth.SecretKey, cfg.Auth.JWTTtL)
 	srvc := service.NewService(repo, logger, jwt)
 	rms := handler.NewRoomsHandler(logger, srvc)
 	booking := handler.NewBookingHandler(logger, srvc)
 	validate := validator.New(validator.WithRequiredStructEnabled())
 	users := handler.NewUsersHandler(logger, srvc, validate)
 	login := handler.NewAuthHandler(logger, srvc)
-	route := router.NewRouter(r, rms, booking, users, login, jwt)
+	route := router.NewRouter(r, rms, booking, users, login, jwt, m, reg, e, logger)
+	worker := bookingWorker.NewWorker(logger, repo)
+	workerCtx, workerCancel := context.WithCancel(context.Background())
+	go worker.Work(workerCtx, cfg.Scheduler.CleanupInterval)
 	route.RegisterRoutes()
 	srv := &http.Server{
-		Addr:    ":8080",
+		Addr:    fmt.Sprintf("%s:%d", cfg.Server.Host, cfg.Server.Port),
 		Handler: r,
 	}
 
@@ -62,6 +76,7 @@ func main() {
 	<-quit
 
 	logger.Info("Shutdown Server ...")
+	workerCancel()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 

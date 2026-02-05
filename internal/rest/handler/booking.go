@@ -8,6 +8,7 @@ import (
 	"github.com/GEtBUsyliVn/booking/internal/rest"
 	"github.com/GEtBUsyliVn/booking/internal/rest/models/booking"
 	"github.com/GEtBUsyliVn/booking/internal/service"
+	"github.com/GEtBUsyliVn/booking/internal/token"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
@@ -29,6 +30,17 @@ func NewBookingHandler(logger *zap.Logger, svc *service.ServiceBasic) *BookingHa
 }
 
 func (h *BookingHandler) CreateBooking(c *gin.Context) {
+	val, ok := c.Get("user")
+	if !ok {
+		c.JSON(http.StatusUnauthorized, rest.Err("unauthorized"))
+		return
+	}
+
+	usr, ok := val.(*token.Payload)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, rest.Err("invalid user type"))
+		return
+	}
 
 	req := &booking.CreateBookingRequest{}
 	if err := c.ShouldBindJSON(req); err != nil {
@@ -37,6 +49,7 @@ func (h *BookingHandler) CreateBooking(c *gin.Context) {
 	}
 
 	book := &bookM.Booking{}
+	book.UserId = usr.ID
 	book.BindRestCreate(req)
 
 	if err := h.bookingSvc.CreateBooking(c, book); err != nil {

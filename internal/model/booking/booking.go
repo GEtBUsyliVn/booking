@@ -44,7 +44,6 @@ func (b *Booking) Entity() *entity.Booking {
 
 func (b *Booking) BindRestCreate(req *booking.CreateBookingRequest) {
 	b.RoomId = req.RoomId
-	b.UserId = req.UserId
 	b.Title = req.Title
 	b.Description = req.Description
 	b.StartTime = req.StartTime.UTC().Truncate(time.Second)

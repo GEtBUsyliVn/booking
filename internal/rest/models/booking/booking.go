@@ -7,8 +7,8 @@ import (
 )
 
 type CreateBookingRequest struct {
-	RoomId         int       `json:"room_id" binding:"required"`
-	UserId         uuid.UUID `json:"user_id" binding:"required"`
+	RoomId int `json:"room_id" binding:"required"`
+	//UserId         uuid.UUID `json:"user_id" binding:"required"`
 	Title          string    `json:"title" binding:"required"`
 	Description    string    `json:"description"`
 	StartTime      time.Time `json:"start_time" binding:"required"`

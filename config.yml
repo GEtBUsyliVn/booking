@@ -1,5 +1,5 @@
 server:
-  host: "0.0.0.0"
+  host: "localhost"
   port: 8080
   read_timeout: 15s
   write_timeout: 15s
@@ -16,13 +16,17 @@ database:
   conn_max_lifetime: 5m
 
 scheduler:
-  cleanup_interval: 5m
+  cleanup_interval: 5s
   completion_interval: 1m
   reminder_interval: 1m
 
 rate_limit:
   requests_per_second: 10
   burst: 20
+
+auth:
+  jwt_ttl: 1h
+  secret_key: "73849120568493715296048371629504"
 
 prometheus:
   enabled: true
